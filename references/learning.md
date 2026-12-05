@@ -49,6 +49,15 @@ cd ~/douyin-dm/tools
 
 - 入库位置：`_shared/state/douyin-dm/memes-learned.json`。
 - `dm_memes.py` 的 `brief/lookup/search` 会把它和 dsh-memewiki 全库一起检索；`dm_triage` 的 `meme_hits` 也会带上。
+- 本地库查不到时先搜网页，查明白再写库：
+
+```bash
+../.venv/bin/python dm_web_search.py "yyds 是什么梗"
+../.venv/bin/python dm_web_search.py "yyds 是什么梗" --learn --term "yyds" \
+  --usage "夸人/夸表现时用" --polarity 褒义
+```
+
+- `--polarity` 分 `褒义` / `中性` / `贬义`；贬义梗被用来骂人时可以短句反打，不长篇解释。
 - 只收高频、真的会在聊天里用的；低频、一次性、带隐私的不收。
 - 不适合开玩笑的标 `--unsafe`；政治/灾难/伤亡/色情/成人/地域黑/性别对立永远不收。
 - 手动 `list` / `remove --term` 可以维护。

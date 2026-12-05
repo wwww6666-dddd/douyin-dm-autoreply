@@ -29,6 +29,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -231,10 +232,11 @@ async def ai_brief(page, item_id: str, question: str = "评论区在说什么") 
         if text and "正在" not in text and len(text) > 80:
             break
     summary = clean_panel(text)
+    fact = await ask_ai(page, "这个视频里实际拍了什么？只描述画面，不要猜。")
     answer = await ask_ai(page, question)
-    if not summary and not answer:
+    if not summary and not answer and not fact:
         return {}
-    return {"summary": summary, "comments": answer, "raw": text, "item_id": item_id}
+    return {"summary": summary, "fact": fact, "comments": answer, "raw": text, "item_id": item_id}
 
 
 async def scan(page, before: dict | None = None) -> dict:
@@ -365,6 +367,34 @@ async def snapshot(page) -> dict:
     return out
 
 
+def _ocr_top(png: Path) -> list[str]:
+    """识别视频截图顶部字幕/弹幕，给“狗/雕塑”这类误判留一个人工证据。"""
+    if not shutil.which("tesseract"):
+        return []
+    crop = TMP / "video-top.png"
+    try:
+        if shutil.which("convert"):
+            subprocess.run(
+                ["convert", str(png), "-crop", "1440x360+0+0", "+repage", "-resize", "200%", str(crop)],
+                check=False, timeout=12,
+            )
+            src = crop if crop.exists() else png
+        else:
+            src = png
+        out = subprocess.run(
+            ["tesseract", str(src), "stdout", "-l", "chi_sim"],
+            capture_output=True, text=True, timeout=20,
+        ).stdout
+    except Exception:
+        return []
+    lines = []
+    for raw in out.splitlines():
+        t = re.sub(r"\s+", " ", raw).strip()
+        if len(t) >= 3 and re.search(r"[\u4e00-\u9fff]", t):
+            lines.append(t[:80])
+    return lines[:8]
+
+
 async def run(title: str, url: str, index: int, dump: bool, ask: str = "评论区在说什么") -> dict:
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(
@@ -373,6 +403,8 @@ async def run(title: str, url: str, index: int, dump: bool, ask: str = "评论�
                 "--disable-blink-features=AutomationControlled",
                 "--autoplay-policy=no-user-gesture-required",
                 "--mute-audio",
+                "--ignore-certificate-errors",
+                "--allow-running-insecure-content",
             ],
         )
         context = await browser.new_context(
@@ -492,6 +524,7 @@ async def run(title: str, url: str, index: int, dump: bool, ask: str = "评论�
             png = TMP / "video-shot.png"
             TMP.mkdir(parents=True, exist_ok=True)
             await page.screenshot(path=str(png))
+            ocr = _ocr_top(png)
 
             desc = ""
             new_text = result["frames"][0]["new"] if result["frames"] else ""
@@ -506,12 +539,14 @@ async def run(title: str, url: str, index: int, dump: bool, ask: str = "评论�
                 "opened": opened,
                 "source": "ai_douyin" if ai else ("chapter" if result["chapter"] else "page"),
                 "ai_panel": ai.get("summary", []),
+                "ai_fact": ai.get("fact", ""),
                 "ai_comments": ai.get("comments", ""),
                 "ai_summary": result["ai_summary"],
                 "chapter": result["chapter"],
                 "desc": desc,
                 "video_src": result["video_src"],
                 "comments": result["comments"],
+                "ocr": ocr,
                 "screenshot": str(png),
                 "video": target,
                 "item_id": item_id,

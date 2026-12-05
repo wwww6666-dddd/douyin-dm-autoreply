@@ -57,6 +57,7 @@ def main() -> None:
     p.add_argument("--summary", default="")
     p.add_argument("--aliases", default="")
     p.add_argument("--tags", default="")
+    p.add_argument("--polarity", choices=["褒义", "中性", "贬义"], default="中性", help="梗的褒贬语气")
     p.add_argument("--example", action="append", default=[])
     p.add_argument("--unsafe", action="store_true", help="标记为不适合开玩笑")
 
@@ -90,6 +91,7 @@ def main() -> None:
             "aliases": [x.strip() for x in args.aliases.replace("|", ",").split(",") if x.strip()],
             "tags": [x.strip() for x in args.tags.replace("|", ",").split(",") if x.strip()],
             "examples": [x for x in args.example if x.strip()],
+            "polarity": args.polarity,
             "safe_for_joke": not args.unsafe,
             "source": "manual_from_chat",
         }

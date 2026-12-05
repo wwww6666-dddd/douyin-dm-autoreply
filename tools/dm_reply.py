@@ -83,6 +83,8 @@ def main():
     parser.add_argument("--emoji", action="append", default=[], help="快捷表情名，如 续火花/比心")
     parser.add_argument("--sticker", action="append", type=int, default=[], help="账号表情包编号，可重复")
     parser.add_argument("--force", action="store_true", help="明确知道自己在做什么时，强制写回复")
+    parser.add_argument("--admin-ok", action="store_true", help="管理员已经明确说可以回，才允许越过“没火花先问”限制")
+    parser.add_argument("--cold-ok", action="store_true", help="确认要接冷会话，才允许越过老会话限制")
     args = parser.parse_args()
 
     path, proactive = resolve(args.event)
@@ -95,6 +97,35 @@ def main():
         title = event.get("title") or ""
     else:
         triage = triage_event(event)
+        # 没火花：必须管理员点头；冷会话：必须显式 --cold-ok；两者都不能被 --force 绕过
+        if triage.get("ask_admin") and not args.admin_ok:
+            print(
+                json.dumps(
+                    {
+                        "ok": False,
+                        "error": "ask_admin",
+                        "triage": triage,
+                        "hint": "这个会话没有火花计数，也不是手动熟人；先问管理员，确认要回再加 --admin-ok",
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+            raise SystemExit(6)
+        if triage.get("cold_session") and not args.cold_ok:
+            print(
+                json.dumps(
+                    {
+                        "ok": False,
+                        "error": "cold_session",
+                        "triage": triage,
+                        "hint": "老会话/长期没来往，默认不回；确认要接再加 --cold-ok",
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+            raise SystemExit(5)
         if not triage.get("auto_reply_allowed", True) and not args.force:
             print(
                 json.dumps(

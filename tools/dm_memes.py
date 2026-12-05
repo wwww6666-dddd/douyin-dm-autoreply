@@ -145,6 +145,19 @@ def is_safe(row: dict[str, Any]) -> bool:
     return not any(w in blob for w in UNSAFE_WORDS)
 
 
+def _polarity(row: dict[str, Any]) -> str:
+    """梗的褒贬：库里没标就按标签/释义粗分，给回复智能体定语气。"""
+    val = str(row.get("polarity") or "").strip()
+    if val:
+        return val
+    blob = " ".join(str(row.get(k) or "") for k in ("title", "tags", "usage", "summary", "origin"))
+    if any(w in blob for w in ("骂", "嘲讽", "阴阳", "贬义", "侮辱", "怼", "嘲", "喷", "损")):
+        return "贬义"
+    if any(w in blob for w in ("夸", "赞美", "褒义", "正面", "称赞", "褒")):
+        return "褒义"
+    return "中性"
+
+
 def _row_dict(row: sqlite3.Row) -> dict[str, Any]:
     d = dict(row)
     d["tags"] = _clean(d.get("tags") or "", 160)
@@ -153,6 +166,7 @@ def _row_dict(row: sqlite3.Row) -> dict[str, Any]:
     d["usage"] = re.sub(r"^用法[：:\s]*", "", _clean(d.get("usage") or "", 300))
     d["origin"] = _clean(d.get("origin") or "", 220)
     d["safe_for_joke"] = is_safe(d)
+    d["polarity"] = _polarity(d)
     return d
 
 
@@ -187,6 +201,7 @@ def learned_rows() -> list[dict[str, Any]]:
             "summary": x.get("summary") or (x.get("examples") or [""])[0][:120],
             "aliases": ",".join(x.get("aliases") or []),
             "safe_for_joke": bool(x.get("safe_for_joke", True)),
+            "polarity": x.get("polarity") or "中性",
             "learned_count": int(x.get("count") or 1),
         })
     return rows
@@ -319,6 +334,7 @@ def _compact(row: dict[str, Any], why: list[str]) -> dict[str, Any]:
         "usage": _clean(row.get("usage") or "", 180),
         "tags": row.get("tags") or "",
         "aliases": row.get("aliases") or "",
+        "polarity": row.get("polarity") or "中性",
         "why": why,
         "safe_for_joke": True,
     }

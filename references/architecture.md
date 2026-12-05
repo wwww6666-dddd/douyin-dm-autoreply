@@ -35,6 +35,8 @@
 | `dm_persona.py` | 人设读写与 render |
 | `dm_persona_learn.py` | 只读采样：风格统计 + 梗候选 |
 | `dm_learn_meme.py` | 把聊天学到的梗写入本地词库 |
+| `dm_web_search.py` | 网页查梗/黑话；`--learn` 写库并标褒/中/贬 |
+| `dm_known.py` | 手动熟人名单：list/add/remove |
 | `dm_memes.py` | dsh-memewiki 全库 + 本地学到的梗检索 |
 | `dm_memory.py` | 对象记忆：context/remember |
 | `dm_stickers.py` | 账号快捷表情/表情包编号 |
@@ -83,8 +85,9 @@ admin_ask/<event>.json（等管理员）
 
 - 桥接从分享卡 fiber 取 `item_id`，事件带 `needs_video=true`，同时写 `queue/video/<event>.json`。
 - 值守不自己开浏览器：派专职视频智能体按 `VIDEO_AGENT.md` 跑 `dm_video_brief.py --event`。
-- 脚本打开 `https://www.douyin.com/video/<id>` 沉浸页 → 关引导层 → DOM click `.ai-douyin-entry` → 读 `.douyin-chat-editor` 上方 7 层父节点 innerText → 再问“评论区在说什么”。
-- 输出 `topic/points/comments/reply_hint/comment_ok/source`；`comment_ok=false` 时不许聊评论区。
+- 脚本打开 `https://www.douyin.com/video/<id>` 沉浸页 → 关引导层 → DOM click `.ai-douyin-entry` → 读 `.douyin-chat-editor` 上方 7 层父节点 innerText → 再问“评论区在说什么”和“画面里实际拍了什么”。
+- 脚本会截图并 OCR 顶部字幕；`page_comments`/`ocr`/`screenshot` 与 AI 面板冲突时，以画面证据为准。
+- 输出 `topic/points/comments/page_comments/ocr/screenshot/reply_hint/comment_ok/source`；`comment_ok=false` 时不许聊评论区。
 - 失败最多两次，回“这个我没刷出来，你跟我说说讲的啥”。
 
 ## 学习

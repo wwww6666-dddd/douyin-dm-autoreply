@@ -55,7 +55,7 @@ cd ~/douyin-dm/tools
 
 - 对方最后一句是纯收尾（谢谢/好的/收到/晚安/拜拜），且没有新问题 → `skip`。
 - 陌生人旧消息且不是提问/请求 → `skip`；陌生人隔一天以上 → `skip`（不追“在吗”）；2 小时内提问 → `review`，不硬接。
-- 有亮火花的好友按熟人算；**没有亮火花但有聊天记录的好友也是熟人**，不按陌生人 skip；`kind=couple` 当对象/亲密关系，`kind=mate` 当闺蜜/基友。
+- 有火花计数（亮着或灰的）按熟人算；**完全没有火花计数、只有聊天记录的好友，先问管理员要不要回，不按陌生人直接 skip，也不自动按熟人硬接**；`kind=couple` 当对象/亲密关系，`kind=mate` 当闺蜜/基友；`persona.known` 手动熟人直接按熟人回。
 - 纯表情、表情包、`续火花`、`重燃中` → 要接，不能 skip。
 - 对象发来的收尾不自动 skip，`review` 后决定；她刚说完就走正常回复，不要同时再开主动任务。
 
@@ -71,7 +71,7 @@ cd ~/douyin-dm/tools
 ../.venv/bin/python dm_skip.py --event "<event_path>" --reason "<triage.reason>"
 ```
 
-典型 skip：对方最后一句只是“谢谢/感谢/好的/收到/晚安/拜拜/蟹蟹”，没有新问题；陌生人消息已经放了很久且不是提问/请求，或隔了一天以上；群聊。**有亮火花或无亮火花但有聊天记录的好友都按熟人处理，不要因为“最近没有我发的消息”当陌生人 skip；纯表情和“续火花”不 skip。管理员/本人不 skip。**
+典型 skip：对方最后一句只是“谢谢/感谢/好的/收到/晚安/拜拜/蟹蟹”，没有新问题；陌生人消息已经放了很久且不是提问/请求，或隔了一天以上；群聊。**有火花计数（亮/灰）或 `persona.known` 手动熟人才直接按熟人回；完全没有火花计数、只有聊天记录的，先问管理员要不要回，不要自己硬接；纯表情和“续火花”不 skip。管理员/本人不 skip。**
 
 2. `triage.action == "needs_human"` 或 `risks` 含 `sensitive`：不回复，转人工。
 
@@ -80,7 +80,19 @@ cd ~/douyin-dm/tools
 ```
 
 
-### 2.1 拿不准 → 问管理员（可选）
+### 2.1 手动熟人名单
+
+`persona.json` 的 `known` 是管理员明确指定的熟人；名单里的会话即使火花没亮，也直接按熟人回。
+
+```bash
+../.venv/bin/python dm_known.py list
+../.venv/bin/python dm_known.py add "张三" "李四"
+../.venv/bin/python dm_known.py remove "张三"
+```
+
+管理员在聊天里说“把某某设为熟人/自己人”，就执行 `dm_known.py add "某某"`；说“取消”就 `remove`。
+
+### 2.2 拿不准 → 问管理员（可选）
 
 `persona.json` 里 `admin.enabled=true` 且 `admin.title` 非空时，有一个权限等同本人的管理员。以下情况先问他，不要自己硬回：
 
@@ -103,7 +115,7 @@ cd ~/douyin-dm/tools
 - `dm_admin.py answer` 返回 `no_waiting_ask`：说明这条只是普通聊天，按正常人回。
 - 没设管理员（`dm_admin.py status` 的 `enabled=false`）→ 拿不准就用 `dm_needs_human.py` 挂起，不要瞎回。
 
-### 2.2 `triage.action == "spark"` / `"proactive"`：这是对象主动聊天或火花任务，不是对方来信。
+### 2.3 `triage.action == "spark"` / `"proactive"`：这是对象主动聊天或火花任务，不是对方来信。
 
 - `spark`：通常 `dm_proactive.py` 已直接写好“续火花”表情，不用你再写；如果 `dm_pending` 里还显示，直接按任务里的 `event_path` 处理。
 - `proactive`（`kind=partner_chat`）：先 `dm_memory.py context --title "<对象昵称>"` 看她的偏好和最近对话，再写 1-3 条短消息；可以看任务里的 `context.memes` 或当天 `memes.entries`，但别硬凹。用 `dm_reply_many.py` 写，`event` 填 outbox 路径或 id。
@@ -128,9 +140,11 @@ cd ~/douyin-dm/tools
 - 媒体下载最多试一次；失败就回，不要追着 stale 文件跑，别影响文字回复时效。
 
 6. `type=video`：**你自己不看视频，交给视频解析智能体。**
-   - 看到 `needs_video=true` / `item_id` 非空：先派一个子任务给专职视频智能体，角色说明用 `tools/VIDEO_AGENT.md`，只把 `event_id`、`item_id`、`card_title` 给它，要求回一份简报（`topic/points/comments/reply_hint`）。
-   - 视频智能体默认命令：`../.venv/bin/python dm_video_brief.py --event "<event_id>"`（没有事件文件时才 `--item-id`）。它走网页版「AI抖音」面板，不截图。
+   - 看到 `needs_video=true` / `item_id` 非空：先派一个子任务给专职视频智能体，角色说明用 `tools/VIDEO_AGENT.md`，只把 `event_id`、`item_id`、`card_title` 给它，要求回一份简报（`topic/points/page_comments/ocr/reply_hint`）。
+   - 视频卡片里的作者名不是消息正文；不要拿 `title`/作者名当视频内容。
+   - 视频智能体默认命令：`../.venv/bin/python dm_video_brief.py --event "<event_id>"`（没有事件文件时才 `--item-id`）。它走网页版「AI抖音」面板，并 OCR 截图顶部字幕、读页面评论交叉校验。
    - 等它返回 `queue/video-done/<event_id>.json` 或简报 JSON；拿到后再按人设写回复。
+   - AI 面板可能认错主体（狗看成雕塑）；`ocr`/`page_comments`/`screenshot` 与面板冲突时，以画面证据为准。
    - `comment_ok=false` 表示评论区没拿到真实内容（简报里的“评论”是推测）：**不要聊评论区**，只聊视频画面/文案本身。
    - 子任务不方便派时，你自己跑一次 `dm_video_brief.py` 也可以，但**只读简报，不要在研究视频上连开几轮浏览器**。
    - 简报 `ok=false`（`no_item_id` / `no_panel` / 超时）：别再重试，直接像人一样说一句“这个我没刷出来，你跟我说说讲的啥”，然后正常聊。
@@ -140,6 +154,9 @@ cd ~/douyin-dm/tools
 7. `type=text`：结合 `context` 最近几条，判断关系（熟人/半熟/陌生人/粉丝）；对方已经收尾就不要再接。
    - `triage.meme_hits` 是按“原话+最近 6 条上下文+话题”从 6792 条全库查到的梗（title/summary/usage/why）；看懂再回，别硬解释成百科。
    - 不够就手动查：`dm_memes.py brief --text "<对方原话>" --context "<上一句>"`；`lookup` 查原话，`search` 查关键词。当天 8 条只是热身，不是全部。
+   - 本地库也没有、真不认识的梗/缩写/黑话：先 `dm_web_search.py "<原话> 是什么梗"` 搜网页，不要回“不知道/这是啥”。
+   - 查明白就写库：`dm_web_search.py "<原话> 是什么梗" --learn --term "<词>" --polarity 贬义`，下次直接命中。梗分褒义/中性/贬义。
+   - 对方用贬义梗骂你、阴阳你时，短句反打，不长篇解释、不道歉；对对象/管理员留分寸，不骂家人、不升级人身攻击。
    - 只在不冒犯时用梗，不拿灾难/政治/伤亡/色情/地域黑开玩笑；没梗就不硬用。
 8. 写回复：
 

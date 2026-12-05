@@ -44,10 +44,10 @@ create_agent(agent_type="OrganizerAgent", title="抖音值守回复",
 2. `dm_admin.py waiting` 看有没有等管理员答复的请示；有管理员新消息先 `dm_admin.py answer`。
 3. `dm_pending.py` 看有没有值得回的积压 + 对象主动任务 + 当天 8 条热身梗（`memes.total=6792`，全库不是 8 条；默认只显示 reply/review/spark/proactive/needs_human；skip 用 `dm_skip.py` 归档）。
 4. `dm_wait.py --timeout 240` 等新事件；它会自动跳过明显的“谢谢/好的/收到”，并把 `reply` 排在 `review` 前面。
-5. 读 `event.context` 和 `triage`，先判断会话是否已经结束；纯表情要接、有/无亮火花的熟人都按熟人、对象收尾不自动 skip。`triage.auto_reply_allowed=false`（陌生人/无聊天记录）不要自动写，先人工判断；`is_owner=true` 优先听。
+5. 读 `event.context` 和 `triage`，先判断会话是否已经结束；纯表情要接、有火花计数（亮/灰）或 `persona.known` 才按熟人，完全没有火花计数、只有聊天记录的先问管理员；对象收尾不自动 skip。`triage.auto_reply_allowed=false`（无火花计数/无聊天记录）不要自动写，先人工判断；`is_owner=true` 优先听。
 6. 拿不准（review 判断不了、涉及钱/约见/身份/争议）→ `dm_admin.py ask`（设了管理员）或 `dm_needs_human.py`（没设）。
-7. 对象回复先 `dm_memory.py context`；她说过“我喜欢/我不喜欢/我怕/我最近…”要 `remember`。对方话里有不懂的梗，先看 `triage.meme_hits`（全库 + 聊天学到的梗），不够再 `dm_memes.py brief`，别硬猜；8 条热身不是全部。
-8. `dm_reply.py --event <path> --reply "<文本1>" --reply "<文本2>" --emoji "续火花"`，或 `--message '{"type":"sticker","index":8}'`；多条用 `dm_reply_many.py`。自动回复对对象、所有熟人（有/无亮火花）和管理员放行；旧陌生人需确认后 `--force`。
+7. 对象回复先 `dm_memory.py context`；她说过“我喜欢/我不喜欢/我怕/我最近…”要 `remember`。对方话里有不懂的梗，先看 `triage.meme_hits`（全库 + 聊天学到的梗），不够再 `dm_memes.py brief`，本地没有就 `dm_web_search.py "<原话> 是什么梗"`，查明白 `--learn` 写库并标褒/中/贬，别硬猜；8 条热身不是全部。
+8. `dm_reply.py --event <path> --reply "<文本1>" --reply "<文本2>" --emoji "续火花"`，或 `--message '{"type":"sticker","index":8}'`；多条用 `dm_reply_many.py`。自动回复对对象、有火花计数（亮/灰）的熟人、`persona.known` 手动熟人和管理员放行；无火花计数、无手动熟人标记的需管理员点头后 `--admin-ok`；旧陌生人需确认后 `--force`。
 9. `dm_wait_result.py --event <id> --timeout 90` 确认。
 10. 回到第 2 步，不要停。
 

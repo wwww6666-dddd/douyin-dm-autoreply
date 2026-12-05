@@ -67,6 +67,7 @@ DEFAULT = {
         "min_gap_min": 180,
         "max_per_day": 4,
     },
+    "known": [],
     "catchphrases": ["咋啦", "行啊", "哦哦", "确实"],
     "avoid": ["亲", "您好", "感谢您的留言", "很高兴为您服务", "收到", "看到啦", "刚在忙", "本人回的", "回得慢"],
     "taboos": [
@@ -141,6 +142,7 @@ def render(data: dict) -> str:
         f"- 火花：{(data.get('spark') or {}).get('note', '')}",
         *([f"- 对象：{(data.get('partner') or {}).get('title')}（主动聊天：{(data.get('partner') or {}).get('proactive', False)}；安静时段：{(data.get('partner') or {}).get('quiet_hours')}）"] if (data.get('partner') or {}).get('title') else []),
         *([f"- 管理员/本人：{((data.get('admin') or {}).get('title') or (data.get('owner') or {}).get('title'))}（{((data.get('admin') or {}).get('note') or (data.get('owner') or {}).get('note') or '')}）"] if ((data.get('admin') or {}).get('title') or (data.get('owner') or {}).get('title')) else []),
+        *([f"- 手动熟人：{'、'.join(str(x.get('title') if isinstance(x, dict) else x) for x in data.get('known', []))}（这些人即使没火花也按熟人，可自动回）"] if data.get("known") else []),
         f"- 常用口头禅：{'、'.join(data.get('catchphrases', []))}",
         f"- 避免用词：{'、'.join(data.get('avoid', []))}",
         f"- 隐私：{data.get('privacy', '')}",

@@ -1,6 +1,6 @@
 ---
 name: douyin-dm-autoreply
-description: 抖音私信 AI 值守自动回复（可移植版）。当用户要 7×24 挂机回抖音私信、装一套自己的自动回复、迁移值守、排查“回复掉了/已读没回/视频没回”时使用。支持可选管理员：拿不准要不要回、怎么回时先发给他决定；不设管理员也能跑。支持对象记忆、多条消息、账号表情包、火花续命、视频走 AI抖音 面板解析、聊天风格学习与梗入库。
+description: 抖音私信 AI 值守自动回复（可移植版）。当用户要 7×24 挂机回抖音私信、装一套自己的自动回复、迁移值守、排查“回复掉了/已读没回/视频没回”时使用。支持可选管理员：拿不准要不要回、怎么回时先发给他决定；不设管理员也能跑。支持对象记忆、多条消息、账号表情包、火花续命（含灰火花）、手动熟人、梗搜索与写库、视频解析与 OCR 校验、聊天风格学习。
 ---
 
 # 抖音私信 AI 值守（可移植版）
@@ -9,7 +9,7 @@ description: 抖音私信 AI 值守自动回复（可移植版）。当用户要
 
 ## 装在什么地方
 
-- 代码包：仓库根目录的 `tools/`（28 个 `dm_*.py`，核心工具用相对根路径，复制到任意目录都能跑）
+- 代码包：仓库根目录的 `tools/`（30 个 `dm_*.py`，核心工具用相对根路径，复制到任意目录都能跑）
 - 安装脚本：`assets/install.sh`（可选，把仓库工具装到指定目录并建 venv；已有仓库时直接按下一步初始化即可）
 - 默认安装目录：`~/douyin-dm`，也可换成任意路径
 - 状态、队列、登录态都在安装目录内，不写系统目录
@@ -40,6 +40,8 @@ $env:PLAYWRIGHT_BROWSERS_PATH = "$PWD\cache\playwright"
 ```
 
 也可以手动下载 ZIP 解压到任意目录，再建 venv，效果一样。
+
+可选：视频 OCR 交叉校验依赖系统 `tesseract` 和 ImageMagick `convert`（Debian/Ubuntu：`tesseract-ocr imagemagick`）；不装则自动跳过 OCR，不影响收发。
 
 ### 2. 初始化（会问人设，可选管理员）
 
@@ -130,6 +132,19 @@ dm_admin.py（可选）：拿不准时问管理员，按他的答复落回复
 
 命令会自动写 `queue/replies` 并归档管理员这条，不用值守再写。
 
+## 谁算熟人
+
+- **火花计数 > 0**：亮着或灰的（没亮但还有天数）都算熟人，直接回，不再问管理员。
+- **`persona.known` 手动熟人**：管理员明确指定的，直接按熟人回；不受普通熟人 3 天冷会话限制，但仍受 7 天长期不往来限制。
+- **完全没有火花计数、只有聊天记录**：先问管理员；没设管理员走 `needs_human`。
+- 老消息（`06/30`、`昨天`等）和超过 7 天没来往的会话仍不自动回。
+
+```bash
+../.venv/bin/python dm_known.py list
+../.venv/bin/python dm_known.py add "张三" "李四"
+../.venv/bin/python dm_known.py remove "张三"
+```
+
 ## 值守循环
 
 ```bash
@@ -145,7 +160,7 @@ cd ~/douyin-dm/tools
 - 积压多时用 `dm_reply_many.py --plan` 一次落盘。
 - `skip` 用 `dm_skip.py` 归档，不删；`needs_human` 用 `dm_needs_human.py`。
 - `dm_reply.py` 会拒绝 `triage=skip/needs_human`、`auto_reply_allowed=false`，以及 `robot_talk`（加载/卡片/解析/识别/接口/后台等机器话）。
-- 陌生人没聊天记录不主动发；有聊天记录（火花亮不亮都算）都是熟人。
+- 有火花计数（亮/灰）或 `persona.known` 手动熟人才直接回；完全没有火花计数、只有聊天记录的，先问管理员。
 
 ## 人设：像本人，不像客服
 
@@ -181,6 +196,9 @@ cd ~/douyin-dm/tools
 ```
 
 - 学到的梗存 `state/memes-learned.json`，和 dsh-memewiki 一起被 `dm_memes.py brief/lookup/search` 检索。
+- 遇到不认识的梗/缩写/黑话：先 `dm_memes.py search`，不够再 `dm_web_search.py "<原话> 是什么梗"`；不要回“不知道/这是啥”。
+- 查明白的新梗顺手写库：`dm_web_search.py "<原话> 是什么梗" --learn --term "<词>" --polarity 贬义`，下次直接命中。
+- 梗分褒义/中性/贬义；对方用贬义梗骂你、阴阳你时，短句反打，不长篇解释、不道歉；对对象/管理员留分寸。
 - 不适合开玩笑的标 `--unsafe`；政治/灾难/伤亡/色情/地域黑永远不学。
 - 采样文件含私信原文，**只用于人设和梗，不外传、不贴给用户、确认后立即删**；不要照抄原话。
 - 人设改动先让用户确认，不要聊几句就改。
@@ -188,7 +206,10 @@ cd ~/douyin-dm/tools
 ## 视频与媒体
 
 - 图片/表情包：`dm_media.py --url ... --id ... --type image|sticker`，下载后 Read 看图再回；失败直接说“打不开，重发下”。
-- 视频：桥接从分享卡取 `item_id`，写 `queue/video`；专职视频智能体跑 `dm_video_brief.py --event <id>`，走网页版「AI抖音」面板取总结 + 评论区，产出 `queue/video-done/<id>.json`（`topic/points/comments/reply_hint/comment_ok`）。
+- 视频：桥接从分享卡取 `item_id`，写 `queue/video`；专职视频智能体跑 `dm_video_brief.py --event <id>`，走网页版「AI抖音」面板取总结 + 评论区，产出 `queue/video-done/<id>.json`（`topic/points/comments/page_comments/ocr/screenshot/reply_hint/comment_ok`）。
+- 视频卡片的 `innerText` 经常只是作者名：桥接对 `type=video` 且有 `item_id` 的事件不再用作者名兜底，交给视频简报。
+- 浏览器必须带 `--ignore-certificate-errors`，否则聊天/AI 面板会卡骨架屏、看起来像“收不到消息”。
+- AI 面板可能把狗/猫误认成雕塑；`dm_video.py` 会 OCR 截图顶部字幕，`dm_video_brief.py` 在 `ocr`/`page_comments` 与面板冲突时优先用画面证据。
 - `comment_ok=false` 表示评论区没拿到真实内容，只聊视频画面，不许编评论。
 - 视频解析失败最多两次，回一句“这个我没刷出来，你跟我说说讲的啥”，不要反复开浏览器。
 
@@ -204,6 +225,8 @@ cd ~/douyin-dm/tools
 | 现象 | 先看 | 处理 |
 | --- | --- | --- |
 | 回复掉了/半天没动静 | `bridge-status.json`、`guard-status.json` | 心跳 >120 秒或进程没了 → guard 会拉起；`login_required=true` 重新登录 |
+| 页面一直在骨架屏/聊天不加载 | `bridge.out.log`、`bridge-status.json` | 浏览器启动参数缺 `--ignore-certificate-errors`；补上后重启桥接 |
+| 视频回复成作者用户名 | `queue/video/*.json` 的 `text/card_title` | 桥接旧代码把卡片作者名当正文；更新 `dm_bridge.py` 后重启，视频只走 `item_id` 简报 |
 | 已读没回 | `log.jsonl` 有没有 `queued` | 有 queued 没 sent → 值守没写；没 queued → 补扫/登录 |
 | 视频没回 | `queue/video`、`queue/video-done` | 有 item_id 跑 `dm_video_brief.py --event`；没有就回“你跟我说说讲的啥” |
 | 重复回复 | `ps` 里几个 `dm_bridge` / 几个值守 | 只留一套；先停多余值守，再留一个桥接 |
@@ -221,8 +244,13 @@ cd ~/douyin-dm/tools
 5. 清空 `_cache/douyin-dm-profile` 再启动，能解决大部分 `chat_not_ready`。
 6. 采样会点开会话、把未读标已读；采样前先停桥接和 guard。
 7. 机器人话（加载/卡片/解析/接口）会被 `dm_style.py` 拦下，不要用 `--force` 绕。
+8. 不设回复数量上限：`MAX_PER_HOUR`/`MAX_PER_DAY`/`rate_ok` 已从桥接删除，不要再加回来。
+9. 灰火花也算熟人：`streak.count > 0` 就按熟人，不只看 `active`；只有完全没有火花计数才问管理员。
+10. AI 面板会认错画面主体（狗看成雕塑）；先看 `ocr`/`screenshot`/`page_comments`，别直接拿面板第一段当结论。
 
 ## 更新记录
+
+- 2026-12-06：v0.1.1，工具增至 30 个。新增 `dm_known.py`（手动熟人）与 `dm_web_search.py`（查梗 + `--learn` 写库）；梗库支持褒义/中性/贬义；灰火花按熟人；取消回复数量上限；视频支持 OCR/截图交叉校验，修复作者名当正文；桥接加证书忽略参数。
 
 - 2026-12-05：发布 v0.1.0 到 GitHub（`wwww6666-dddd/douyin-dm-autoreply`），补齐 README、SECURITY、开发与进度文档。
 - 2026-12-05：改成可移植版：仓库自带 28 个工具，根路径改为相对定位；新增 `dm_setup.py` 一键初始化，默认人设去个人化。

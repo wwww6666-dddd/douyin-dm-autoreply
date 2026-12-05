@@ -75,9 +75,9 @@ _shared/state/douyin-dm/queue/
 
 ## 视频
 
-- 分享卡带 `item_id` → `queue/video/<event>.json`，事件 `needs_video=true`。
-- 视频智能体跑 `dm_video_brief.py --event <id>`，走网页版「AI抖音」面板，输出 `queue/video-done/<id>.json`。
-- `comment_ok=false` 时只聊画面，不编评论区。
+- 分享卡带 `item_id` → `queue/video/<event>.json`，事件 `needs_video=true`；视频卡片的作者名不是正文。
+- 视频智能体跑 `dm_video_brief.py --event <id>`，走网页版「AI抖音」面板，输出 `queue/video-done/<id>.json`；附带 OCR/截图交叉校验。
+- `comment_ok=false` 时只聊画面，不编评论区；AI 面板认错主体时以 `ocr`/`page_comments` 为准。
 
 ## 常见故障
 
@@ -87,6 +87,7 @@ _shared/state/douyin-dm/queue/
 | 已读没回 | `log.jsonl` 有没有 `queued` | 有 queued 没 sent → 值守没写；没 queued → 补扫/登录 |
 | 重复发送 | `ps` 里几套桥接/值守 | 只留一套，先停多余值守再留一个桥接 |
 | `chat_not_ready` 循环 | `login_required.flag` | 停桥接，删 profile 和 flag，重登再启 |
+| 页面一直骨架屏/聊天不加载 | 桥接启动参数 | 确认带 `--ignore-certificate-errors`；补上后重启 |
 | `verify_failed` | 会话预览 | 可能已发出；不要手动重发，桥接有双校验 |
 | 视频没回 | `queue/video*` | 有 item_id 跑 brief；没有就回“你跟我说说讲的啥” |
 

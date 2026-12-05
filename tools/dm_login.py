@@ -38,7 +38,7 @@ async def main():
             ignore_https_errors=True,
             viewport={"width": 1280, "height": 900},
             locale="zh-CN",
-            args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
+            args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--ignore-certificate-errors", "--allow-running-insecure-content"],
         )
         page = ctx.pages[0] if ctx.pages else await ctx.new_page()
         await page.goto("https://www.douyin.com/", wait_until="domcontentloaded", timeout=60000)

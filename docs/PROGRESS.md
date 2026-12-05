@@ -1,5 +1,17 @@
 # 进度文档
 
+## 2026-12-06 · v0.1.1 运行治理版
+
+已完成：
+
+- 工具增至 30 个：新增 `dm_known.py`（手动熟人名单）和 `dm_web_search.py`（查梗 + `--learn` 写库）。
+- 取消回复数量上限：删除 `dm_bridge.py` 的 `MAX_PER_HOUR`/`MAX_PER_DAY`/`rate_ok`，不再因“回得太密”拦消息。
+- 熟人规则：`streak.count > 0`（亮火花或灰火花）都按熟人；只有完全没有火花计数、也不在 `persona.known` 的才问管理员；手动熟人不受 3 天冷会话限制。
+- 梗库闭环：条目增加 `polarity`（褒义/中性/贬义）；不认识的梗先 `dm_memes.py search`，再 `dm_web_search.py` 查网页，查明白 `--learn` 写回，下次直接命中。
+- 视频修复：桥接不再把视频卡片作者名当正文；`dm_video.py` 加证书忽略参数，修复 AI 面板打不开；新增 `ai_fact` + 截图 OCR，`dm_video_brief.py` 在 OCR/页面评论与 AI 面板冲突时优先用画面证据。
+- 桥接稳定性：`--ignore-certificate-errors` 修复页面骨架屏/聊天不加载；空闲自动 refresh；旧会话过滤保留。
+- 值守循环：管理员/无火花/冷会话/视频/梗搜索规则同步到 `VM_TASK.md`；视频简报字段新增 `page_comments/ocr/screenshot`。
+
 ## 2026-12-05 · v0.1.0 首个公开版本
 
 已完成：

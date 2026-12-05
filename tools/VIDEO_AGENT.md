@@ -15,7 +15,7 @@ PLAYWRIGHT_BROWSERS_PATH=$PWD/cache/playwright \
 ```
 
 - 只有 `item_id` 时：`.venv/bin/python tools/dm_video_brief.py --item-id "<item_id>" --title "<会话标题>"`
-- 脚本内部走网页版「AI抖音」面板：视频总结 + 自动追问「评论区在说什么」；无 DISPLAY 会自动套 `xvfb-run`。不要自己截图点坐标。
+- 脚本内部走网页版「AI抖音」面板：视频总结 + 自动追问「评论区在说什么」+ 画面事实追问；无 DISPLAY 会自动套 `xvfb-run`。脚本会自己截图做顶部 OCR，不要自己截图点坐标。
 - 最多跑两次；第二次仍 `ok=false` 就停，别反复开浏览器。
 
 ## 输出什么
@@ -25,6 +25,9 @@ PLAYWRIGHT_BROWSERS_PATH=$PWD/cache/playwright \
 - `topic`：这条视频讲了啥，一句话
 - `points`：画面/文案里的关键信息，2-4 条
 - `comments`：评论区在聊什么、吵什么、问什么；`comment_ok=false` 时为空，表示面板没拿到真实评论，别让回复聊评论区
+- `page_comments`：从视频页直接抓到的评论；可能为空
+- `ocr`：截图顶部字幕/弹幕的 OCR 结果，用来纠正 AI 面板认错主体
+- `screenshot`：本地截图路径，只用于人工核对，不要发给用户
 - `reply_hint`：可以接的聊点（不是最终回复）
 
 ## 纪律

@@ -107,6 +107,30 @@ def log(event: dict) -> None:
     with open(LOG, "a", encoding="utf-8") as f:
         f.write(json.dumps(event, ensure_ascii=False) + "\n")
     print(json.dumps(event, ensure_ascii=False), flush=True)
+    _touch_contact(event)
+
+
+CONTACT = STATE / "contact-state.json"
+
+
+def _touch_contact(event: dict) -> None:
+    """记录每个会话最后一次收发时间，供冷会话判断（日志按天切，这份不切）。"""
+    title = (event.get("title") or "").strip()
+    kind = event.get("event")
+    if not title or kind not in ("queued", "sent"):
+        return
+    try:
+        data = load_json(CONTACT, {})
+        rec = data.get(title) or {}
+        if rec.get("last_ts"):
+            rec["prev_ts"] = rec["last_ts"]
+        rec["last_ts"] = event["ts"]
+        rec["last_event"] = kind
+        rec["last_in" if kind == "queued" else "last_out"] = event["ts"]
+        data[title] = rec
+        save_json(CONTACT, data)
+    except Exception:
+        pass
 
 
 def update_status(**kwargs) -> None:

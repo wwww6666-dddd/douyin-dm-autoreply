@@ -67,6 +67,8 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--plan", required=True)
     parser.add_argument("--force", action="store_true", help="明确知道自己在做什么时，强制写回复")
+    parser.add_argument("--admin-ok", action="store_true", help="管理员已经明确说可以回，才允许越过“没火花先问”限制")
+    parser.add_argument("--cold-ok", action="store_true", help="确认要接冷会话，才允许越过老会话限制")
     args = parser.parse_args()
 
     plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
@@ -85,6 +87,26 @@ def main() -> None:
             title = event.get("title") or ""
         else:
             triage = triage_event(event)
+            if triage.get("ask_admin") and not args.admin_ok:
+                written.append(
+                    {
+                        "event": str(path),
+                        "ok": False,
+                        "error": "ask_admin",
+                        "triage": triage,
+                    }
+                )
+                continue
+            if triage.get("cold_session") and not args.cold_ok:
+                written.append(
+                    {
+                        "event": str(path),
+                        "ok": False,
+                        "error": "cold_session",
+                        "triage": triage,
+                    }
+                )
+                continue
             if not triage.get("auto_reply_allowed", True) and not args.force:
                 written.append({"event": str(path), "ok": False, "error": "auto_reply_blocked", "triage": triage})
                 continue

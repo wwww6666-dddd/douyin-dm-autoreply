@@ -64,9 +64,6 @@ CONV_STATE = STATE / "conversation-state.json"
 SPARK_STATE = STATE / "spark-state.json"
 
 SKIP_TITLE = ["小助手", "客服", "官方", "通知", "系统消息", "创作助手"]
-# 按用户要求：不设发送保护阈值
-MAX_PER_HOUR = 10**9
-MAX_PER_DAY = 10**9
 
 
 def now_iso() -> str:
@@ -78,15 +75,6 @@ def update_status(**kwargs):
     st.update(kwargs)
     st["updated_at"] = now_iso()
     save_json(STATUS, st)
-
-
-def rate_ok() -> tuple[bool, str]:
-    stamps = [x for x in load_json(SENT_COUNT, {"timestamps": []}).get("timestamps", []) if time.time() - x < 86400]
-    if len([x for x in stamps if time.time() - x < 3600]) >= MAX_PER_HOUR:
-        return False, "hour_limit"
-    if len(stamps) >= MAX_PER_DAY:
-        return False, "day_limit"
-    return True, "ok"
 
 
 def mark_sent():
@@ -253,7 +241,7 @@ class Bridge:
             ignore_https_errors=True,
             viewport={"width": 1440, "height": 900},
             locale="zh-CN",
-            args=["--no-first-run", "--disable-blink-features=AutomationControlled"],
+            args=["--no-first-run", "--disable-blink-features=AutomationControlled", "--ignore-certificate-errors", "--allow-running-insecure-content"],
         )
         await self.context.add_cookies(state.get("cookies", []))
         for origin in state.get("origins", []):
@@ -347,6 +335,20 @@ class Bridge:
                     "updated_at": now_iso(),
                 }
                 continue
+            # 会话列表时间不是今天/近几小时的，一律不当新消息处理：
+            # 旧会话被补扫翻出来再自动回，是最容易“鬼畜乱回”的来源。
+            partner = load_json(STATE / "persona.json", {}).get("partner") or {}
+            partner_title = (partner.get("title") if isinstance(partner, dict) else "") or ""
+            if not is_owner and title != partner_title and not recent_time(stamp):
+                state[title] = {
+                    "preview": preview,
+                    "time": stamp,
+                    "streak": streak,
+                    "spark": spark_entry,
+                    "updated_at": now_iso(),
+                    "note": "old_conversation_ignored",
+                }
+                continue
             if not await open_conversation(self.page, title):
                 continue
             await wait_messages(self.page)
@@ -381,8 +383,11 @@ class Bridge:
             text = last.get("text") or ""
             item_id = last.get("item_id") or ""
             card_title = last.get("card_title") or ""
-            # 分享卡只有作者名时，用卡片正文兜底，别让下游只看到“Ev o”
-            if card_title and (not text or len(text) <= 8):
+            # 视频卡片的 innerText 经常只是作者名；有 item_id 时只信 card_title，
+            # 不要把作者名当成视频内容，交给视频简报按 item_id 解析。
+            if last.get("type") == "video" and item_id:
+                text = card_title
+            elif card_title and (not text or len(text) <= 8):
                 text = card_title
             if any(k in text for k in SENSITIVE):
                 risks.append("sensitive")
@@ -501,8 +506,11 @@ class Bridge:
             text = last.get("text") or ""
             item_id = last.get("item_id") or ""
             card_title = last.get("card_title") or ""
-            # 分享卡只有作者名时，用卡片正文兜底，别让下游只看到“Ev o”
-            if card_title and (not text or len(text) <= 8):
+            # 视频卡片的 innerText 经常只是作者名；有 item_id 时只信 card_title，
+            # 不要把作者名当成视频内容，交给视频简报按 item_id 解析。
+            if last.get("type") == "video" and item_id:
+                text = card_title
+            elif card_title and (not text or len(text) <= 8):
                 text = card_title
             if any(k in text for k in SENSITIVE):
                 risks.append("sensitive")
@@ -623,12 +631,6 @@ class Bridge:
                     log({"event": "stale", "old_id": eid, "new_id": last.get("id"), "title": title})
                     continue
 
-            ok, reason = rate_ok()
-            if not ok:
-                shutil.move(str(rf), str(FAILED / rf.name))
-                log({"event": "send_failed", "id": eid, "title": title, "reason": reason})
-                continue
-
             sent = await send_message_sequence(self.page, messages, title)
             summary = " / ".join(
                 (m.get("text") or "") if (m.get("type") or "text") == "text" else f"[{(m.get('type') or '')}:{m.get('name') or m.get('index')}]"
@@ -698,9 +700,26 @@ class Bridge:
     async def run(self):
         await self.start()
         last_scan = 0.0
+        last_reload = time.time()
         while True:
             try:
                 await self.ensure_page()
+                # 页面长跑后 WebSocket/DOM 会僵住：心跳还正常，但新消息不进列表。
+                # 空闲时每 5 分钟软刷新一次，避免“进程活着但不回消息”。
+                now = time.time()
+                if (
+                    now - last_reload >= 300
+                    and not any(PENDING.glob("*.json"))
+                    and not any(REPLIES.glob("*.json"))
+                ):
+                    try:
+                        log({"event": "bridge_reload", "reason": "periodic_refresh"})
+                        await self.page.reload(wait_until="domcontentloaded", timeout=60000)
+                        await wait_ready(self.page)
+                        await asyncio.sleep(2)
+                    except Exception as e:
+                        log({"event": "bridge_reload_error", "error": repr(e)[:300]})
+                    last_reload = time.time()
                 if (STATE / "shot.flag").exists():
                     try:
                         await self.page.screenshot(path=str(STATE / "bridge-shot.png"), full_page=False)
@@ -751,6 +770,9 @@ def recent_time(text: str, max_hours: int = 6) -> bool:
     if m:
         return int(m.group(1)) <= max_hours
     if re.match(r"^\d{1,2}:\d{2}$", t):
+        return True
+    # 凌晨时列表里的“昨天”可能就是几小时前
+    if t.startswith("昨天") and datetime.now().astimezone().hour < 6:
         return True
     return False
 
