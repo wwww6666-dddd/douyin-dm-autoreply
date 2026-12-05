@@ -131,6 +131,8 @@ requirements.txt          playwright
 - [references/learning.md](references/learning.md)
 - [references/subagents.md](references/subagents.md)
 - [tools/DM_BRIDGE.md](tools/DM_BRIDGE.md)
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)
+- [docs/PROGRESS.md](docs/PROGRESS.md)
 
 ## 许可
 

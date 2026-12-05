@@ -224,6 +224,7 @@ cd ~/douyin-dm/tools
 
 ## 更新记录
 
+- 2026-12-05：发布 v0.1.0 到 GitHub（`wwww6666-dddd/douyin-dm-autoreply`），补齐 README、SECURITY、开发与进度文档。
 - 2026-12-05：改成可移植版：仓库自带 28 个工具，根路径改为相对定位；新增 `dm_setup.py` 一键初始化，默认人设去个人化。
 - 2026-12-05：新增可选管理员 `persona.admin` + `dm_admin.py`（ask/waiting/answer）：拿不准先问，管理员回“回/不回/你就说……”后自动落回复或归档；不设管理员走 `needs_human`。
 - 2026-12-05：新增聊天学习：`dm_persona_learn.py` 输出 `style_profile`/`meme_candidates`，`dm_learn_meme.py` 把梗并入 `dm_memes.py` 检索。
