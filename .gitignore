@@ -1,0 +1,23 @@
+# 运行态
+_shared/
+state/
+cache/
+queue/
+*.log
+*.pyc
+__pycache__/
+.venv/
+venv/
+
+# 登录态/密钥
+storage_state.json
+*storage*state*.json
+cookies*.json
+.env
+.env.*
+
+# 打包残留
+assets/*.zip
+*.tmp
+.DS_Store
+Thumbs.db
