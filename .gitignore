@@ -21,3 +21,5 @@ assets/*.zip
 *.tmp
 .DS_Store
 Thumbs.db
+
+dist/
