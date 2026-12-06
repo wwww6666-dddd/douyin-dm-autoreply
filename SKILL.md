@@ -224,7 +224,7 @@ cd ~/douyin-dm/tools
 
 | 现象 | 先看 | 处理 |
 | --- | --- | --- |
-| 回复掉了/半天没动静 | `bridge-status.json`、`guard-status.json` | 心跳 >120 秒或进程没了 → guard 会拉起；`login_required=true` 重新登录 |
+| 回复掉了/半天没动静 | `bridge-status.json`、`guard-status.json` | 心跳 >120 秒或进程没了 → guard 会拉起；`login_required=true` 停桥接后跑 `dm_login.py`，把 `state/login.png` 给用户扫码；登录成功会写回 `cookies/default.json` |
 | 页面一直在骨架屏/聊天不加载 | `bridge.out.log`、`bridge-status.json` | 浏览器启动参数缺 `--ignore-certificate-errors`；补上后重启桥接 |
 | 视频回复成作者用户名 | `queue/video/*.json` 的 `text/card_title` | 桥接旧代码把卡片作者名当正文；更新 `dm_bridge.py` 后重启，视频只走 `item_id` 简报 |
 | 已读没回 | `log.jsonl` 有没有 `queued` | 有 queued 没 sent → 值守没写；没 queued → 补扫/登录 |
@@ -247,8 +247,12 @@ cd ~/douyin-dm/tools
 8. 不设回复数量上限：`MAX_PER_HOUR`/`MAX_PER_DAY`/`rate_ok` 已从桥接删除，不要再加回来。
 9. 灰火花也算熟人：`streak.count > 0` 就按熟人，不只看 `active`；只有完全没有火花计数才问管理员。
 10. AI 面板会认错画面主体（狗看成雕塑）；先看 `ocr`/`screenshot`/`page_comments`，别直接拿面板第一段当结论。
+11. 桥接首次写 `bridge-status.json` 必须带 `last_heartbeat`；否则 guard 会把刚就绪的桥接按 9999 秒超时杀掉，表现为“反复 bridge_ready 又掉线”。
+12. 不能只靠 Cookie 判断登录成功：过期 `sessionid` 还在也会误判；`dm_login.py` 以会话列表出现为准，成功后才导出 `storage_state`。
 
 ## 更新记录
+
+- 2026-12-06：v0.1.2，修复桥接首次心跳缺失导致 guard 误杀；`dm_login.py` 改为扫码后以会话列表判定登录成功并写回 `cookies/default.json`，解决“Cookie 没过期但登录页打不开”。
 
 - 2026-12-06：v0.1.1，工具增至 30 个。新增 `dm_known.py`（手动熟人）与 `dm_web_search.py`（查梗 + `--learn` 写库）；梗库支持褒义/中性/贬义；灰火花按熟人；取消回复数量上限；视频支持 OCR/截图交叉校验，修复作者名当正文；桥接加证书忽略参数。
 

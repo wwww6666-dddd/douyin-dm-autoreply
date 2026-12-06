@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""云主机抖音扫码登录：headless 打开抖音，循环把登录二维码截到 state/login.png。"""
+"""云主机抖音扫码登录：headless 打开聊天页，循环把登录二维码截到 state/login.png。"""
 import asyncio
 import json
 import time
@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parent.parent
 PROFILE = ROOT / "_cache" / "douyin-dm-profile"
 SHOT = ROOT / "state" / "login.png"
 STATUS = ROOT / "state" / "login-status.json"
+COOKIE = ROOT / "_shared" / "secrets" / "douyin" / "cookies" / "default.json"
+CHAT_URL = "https://www.douyin.com/chat?isPopup=1"
 
 
 def save_status(**kw):
@@ -19,13 +21,12 @@ def save_status(**kw):
     tmp.replace(STATUS)
 
 
-async def is_logged_in(ctx):
+async def chat_ready(page) -> bool:
+    """只有会话列表真的出现才算登录成功；只看 Cookie 会把过期会话误判为已登录。"""
     try:
-        cookies = await ctx.cookies()
+        return await page.locator('[data-e2e="conversation-item"]').count() > 0
     except Exception:
         return False
-    names = {c.get("name") for c in cookies}
-    return bool(names & {"sessionid", "sessionid_ss", "sid_tt"})
 
 
 async def main():
@@ -41,24 +42,29 @@ async def main():
             args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--ignore-certificate-errors", "--allow-running-insecure-content"],
         )
         page = ctx.pages[0] if ctx.pages else await ctx.new_page()
-        await page.goto("https://www.douyin.com/", wait_until="domcontentloaded", timeout=60000)
+        await page.goto(CHAT_URL, wait_until="domcontentloaded", timeout=60000)
         await page.wait_for_timeout(6000)
 
-        if not await is_logged_in(ctx):
-            for sel in ['button:has-text("登录")', 'text=登录']:
-                try:
-                    el = page.locator(sel).first
-                    if await el.count():
-                        await el.click(timeout=3000)
-                        break
-                except Exception:
-                    pass
-            await page.wait_for_timeout(3500)
+        # 尽量切到扫码 tab，保证截图里是二维码而不是验证码表单
+        for sel in ['text=扫码登录', 'button:has-text("扫码登录")']:
+            try:
+                el = page.locator(sel).first
+                if await el.count():
+                    await el.click(timeout=3000)
+                    break
+            except Exception:
+                pass
+        await page.wait_for_timeout(2500)
 
         deadline = time.time() + 600
         i = 0
         while time.time() < deadline:
-            if await is_logged_in(ctx):
+            if await chat_ready(page):
+                state = await ctx.storage_state()
+                COOKIE.parent.mkdir(parents=True, exist_ok=True)
+                tmp_cookie = COOKIE.with_suffix(".tmp")
+                tmp_cookie.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+                tmp_cookie.replace(COOKIE)
                 save_status(ok=True, ts=time.time(), msg="logged_in")
                 print("LOGGED_IN", flush=True)
                 await ctx.close()

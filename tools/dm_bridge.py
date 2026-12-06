@@ -281,7 +281,7 @@ class Bridge:
             raise RuntimeError("chat_not_ready")
         observer = await self.page.evaluate("() => !!window.__dmObserverInstalled")
         log({"event": "bridge_ready", "observer": observer, "url": self.page.url})
-        update_status(running=True, started_at=now_iso(), observer=observer, error=None)
+        update_status(running=True, started_at=now_iso(), observer=observer, error=None, last_heartbeat=now_iso())
 
     async def ensure_page(self):
         if self.page and not self.page.is_closed():

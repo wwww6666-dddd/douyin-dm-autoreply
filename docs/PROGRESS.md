@@ -1,5 +1,13 @@
 # 进度文档
 
+## 2026-12-06 · v0.1.2 登录恢复与心跳修复
+
+已完成：
+
+- 修复桥接启动后状态缺 `last_heartbeat`：`dm_bridge.start()` 首次写状态就带心跳，避免 guard 把刚就绪的桥接误判为“心跳 9999 秒”并反复杀掉。
+- `dm_login.py` 改为真正的扫码恢复：打开聊天页→切扫码 tab→截图二维码；只有会话列表出现才判定登录成功，并把新的 `storage_state` 写回 `_shared/secrets/douyin/cookies/default.json`，不再只检查过期 Cookie。
+- 本次云主机实际登录态过期，已重新扫码恢复；桥接、guard、值守循环重新跑通，pending 清零，回复已发出。
+
 ## 2026-12-06 · v0.1.1 运行治理版
 
 已完成：

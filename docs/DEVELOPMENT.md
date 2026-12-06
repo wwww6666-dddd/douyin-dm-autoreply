@@ -11,6 +11,7 @@
 | 桥接 | `tools/dm_bridge.py` | Playwright 常驻；扫未读、解析会话、串行发送、双校验、写状态 |
 | 保活 | `tools/dm_guard.py` | 30 秒巡检，心跳 >120 秒重启桥接；触发清理/火花/主动任务 |
 | 初始化 | `tools/dm_setup.py` | 建目录、写默认人设、可选管理员/对象 |
+| 登录恢复 | `tools/dm_login.py` | 打开聊天页出二维码，会话列表出现后导出 `storage_state` |
 | 值守入口 | `tools/VM_TASK.md` | 值守智能体的循环与纪律 |
 | 回复 | `dm_reply.py` / `dm_reply_many.py` | 单条/批量落 `queue/replies`，带风格校验 |
 | 分诊 | `dm_triage.py` | 判断 `reply/review/skip/needs_human`；火花计数/手动熟人/冷会话 |
